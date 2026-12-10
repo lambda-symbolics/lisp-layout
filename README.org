@@ -1,0 +1,63 @@
+#+title: Lisp Layout
+
+Lisp Layout is a Common Lisp library for inspecting source and aligning
+multiline =let= and =let*= binding values and keyword values. Load the
+=lisp-layout= ASDF system. It depends on Serapeum.
+
+#+begin_src lisp
+(lisp-layout:format-source "(let ((x 1)
+      (longer-name 2))
+  (list x longer-name))")
+#+end_src
+
+The result is this string:
+
+#+begin_src lisp
+(let ((x           1)
+      (longer-name 2))
+  (list x longer-name))
+#+end_src
+
+=FORMAT-SOURCE= changes whitespace in existing lines. It aligns values at
+the first reader prefix, or at the value itself if it has no prefix. It
+shifts the leading spaces on continuation lines unless those spaces are
+part of a token or comment. It skips pairs separated by a comment and pairs
+on the line where an earlier multiline sibling ends.
+
+The result is idempotent: formatting it again returns equal text.
+
+* Source inspection
+
+=SOURCE-PARSE= returns two values, the top-level nodes and the comments.
+You can inspect incomplete forms. The parser records reader prefixes and
+does not call the Lisp reader or evaluate reader conditionals.
+
+Use =SOURCE-SNAPSHOT-CREATE= to cache lines, offsets, nodes and comments
+for one string. Treat the returned source data as read-only. Lines are
+one-based. Columns and character offsets are zero-based, and end offsets
+are exclusive. Use =SOURCE-SNAPSHOT-RELEASE= to discard cached data.
+
+- Use =SOURCE-ALIGNMENT-GROUPS= to inspect the alignment targets. Each
+  group is a plist with =:PAIRS= (name and value nodes) and =:COLUMN=.
+- Use =SOURCE-ALIGN-ONCE= to apply one round of non-overlapping groups to
+  a snapshot. Use =FORMAT-SOURCE= to apply the remaining groups too.
+- Use =SOURCE-SNAPSHOT-PROTECTED-LINES= to exclude lines from indentation
+  edits and =SOURCE-SNAPSHOT-STRING-RANGES= to locate string literals.
+- Use =SOURCE-EDITS-APPLY= to apply =(START END REPLACEMENT)= edits against
+  the same original string and =SOURCE-SHIFT-EDITS= to compute indentation
+  edits. =SOURCE-EDIT-GROUPS-APPLY= skips groups whose lines overlap an
+  earlier group in the same round.
+
+* Tests
+
+Add the library to the ASDF source registry, then run:
+
+#+begin_src lisp
+(asdf:test-system "lisp-layout")
+#+end_src
+
+* License
+
+The parser, source snapshot and alignment code are derived from Cheque
+by Lambda Symbolics OÜ. Copyright 2026 Lambda Symbolics OÜ. See
+[[file:LICENSE.lisp][LICENSE.lisp]] for the complete COLL-Attribution license.
