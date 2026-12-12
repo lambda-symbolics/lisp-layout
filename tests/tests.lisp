@@ -147,6 +147,22 @@
                          collect (lisp-layout:source-node-text name))
                    '(":x" ":c" ":longer")))))
 
+(-> test-prefix-continuations () t)
+(defun test-prefix-continuations ()
+  "Shift every continuation after a standalone quote except string contents."
+  (let ((input    "(f :x '
+       (list
+        \"first
+  second\")
+   :longer 2)")
+        (expected "(f :x      '
+            (list
+             \"first
+  second\")
+   :longer 2)"))
+    (assert (string= expected (lisp-layout:format-source input)))
+    (assert (string= expected (lisp-layout:format-source expected)))))
+
 (-> run-tests () boolean)
 (defun run-tests ()
   "Run the Lisp Layout behavioral tests."
@@ -154,6 +170,7 @@
   (test-protected-initializer)
   (test-keyword-prefixes)
   (test-dispatch-prefixes)
+  (test-prefix-continuations)
   (test-shared-lines)
   (test-keyword-eligibility)
   (test-source-snapshot)

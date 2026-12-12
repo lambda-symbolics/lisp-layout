@@ -144,7 +144,7 @@ Each group has :PAIRS, a list of (NAME VALUE) nodes, and :COLUMN, their target."
               (source-node-prefix-start value)
               (make-string (- column (source-alignment--name-end name)) :initial-element #\Space))
         (source-shift-edits snapshot
-                            :first-line (1+ (source-node-line value))
+                            :first-line (1+ (source-node-prefix-line value))
                             :last-line  (source-node-end-line value)
                             :delta      (- column (source-node-prefix-column value))
                             :protected  protected)))
