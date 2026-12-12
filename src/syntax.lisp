@@ -298,6 +298,21 @@ reads as a comment."
           (source-reader-comments reader)))
   nil)
 
+(-> source-reader--dispatch-prefix (source-reader) (or null string))
+(defun source-reader--dispatch-prefix (reader)
+  "Consume a dispatch prefix taking one object, leaving atomic syntax untouched."
+  (let* ((start (source-reader-position reader))
+         (width (loop for index from 1
+                      for character = (source-reader--peek reader index)
+                      while (and character (digit-char-p character))
+                      finally (return index)))
+         (code  (source-reader--peek reader width)))
+    (when (and code (find code (if (= width 1) "'.pPcCsS" "aA=(")))
+      ;; A sized vector's opening delimiter belongs to the list node.
+      (loop repeat (if (char= code #\() width (1+ width))
+            do (source-reader--advance reader))
+      (subseq (source-reader-text reader) start (source-reader-position reader)))))
+
 (-> source-reader--read-prefixes (source-reader) list)
 (defun source-reader--read-prefixes (reader)
   "Read the reader prefixes before a node and return them outermost first."
@@ -317,18 +332,16 @@ reads as a comment."
                  (source-reader--advance reader)
                  (push ",@" prefixes))
                (push "," prefixes)))
-          ((and (char= character #\#) (eql next #\'))
-           (source-reader--advance reader)
-           (source-reader--advance reader)
-           (push "#'" prefixes))
           ((and (char= character #\#) (member next '(#\+ #\-)))
            (source-reader--advance reader)
            (source-reader--advance reader)
            (source-reader--skip-blank reader)
            (push (list (format nil "#~C" next) (source-reader--read-node reader)) prefixes))
-          ((and (char= character #\#) (member next '(#\. #\p #\P)))
-           (source-reader--advance reader)
-           (push (format nil "#~C" (source-reader--advance reader)) prefixes))
+          ((char= character #\#)
+           (let ((prefix (source-reader--dispatch-prefix reader)))
+             (unless prefix
+               (return))
+             (push prefix prefixes)))
           (t
            (return)))
         (source-reader--skip-blank reader)))

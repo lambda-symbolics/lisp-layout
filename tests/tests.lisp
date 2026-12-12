@@ -113,12 +113,32 @@
     (assert (handler-case (progn (apply (first call) (rest call)) nil)
               (type-error () t)))))
 
+(-> test-dispatch-prefixes () t)
+(defun test-dispatch-prefixes ()
+  "Count each dispatch literal as one form and align at its first prefix."
+  (let* ((text  "#C(1 2) #s(box :x 1) #1=(a . #1#) #2A((1)) #3(x) #16rff")
+         (nodes (lisp-layout:source-parse text)))
+    (assert (equal (mapcar #'lisp-layout:source-node-prefixes nodes)
+                   '(("#C") ("#s") ("#1=") ("#2A") ("#3") nil)))
+    (assert (equal (mapcar #'lisp-layout:source-node-text nodes)
+                   '("(1 2)" "(box :x 1)" "(a . #1#)" "((1))" "(x)" "#16rff")))
+    (assert (= (search "#1=" text) (lisp-layout:source-node-prefix-start (third nodes))))
+    (assert (string= "#1#" (lisp-layout:source-node-text
+                            (third (lisp-layout:source-node-children (third nodes)))))))
+  (let ((input    "(let ((x #C(1 2))
+      (longer 3)) x)")
+        (expected "(let ((x      #C(1 2))
+      (longer 3)) x)"))
+    (assert (string= expected (lisp-layout:format-source input)))
+    (assert (string= expected (lisp-layout:format-source expected)))))
+
 (-> run-tests () boolean)
 (defun run-tests ()
   "Run the Lisp Layout behavioral tests."
   (test-nested-bindings)
   (test-protected-initializer)
   (test-keyword-prefixes)
+  (test-dispatch-prefixes)
   (test-shared-lines)
   (test-source-snapshot)
   (test-invalid-arguments)
