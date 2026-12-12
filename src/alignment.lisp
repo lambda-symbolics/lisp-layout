@@ -96,34 +96,39 @@ Each group has :PAIRS, a list of (NAME VALUE) nodes, and :COLUMN, their target."
 (-> source-alignment--group (source-snapshot list list) (or null list))
 (defun source-alignment--group (snapshot pairs siblings)
   "Return a group if at least two PAIRS can align without touching earlier siblings."
-  (let ((eligible
-          (remove-if-not
-           (lambda (pair)
-             (destructuring-bind (name value) pair
-               (let ((line (source-node-line name)))
-                 (and (= line (source-node-end-line name) (source-node-prefix-line value))
-                      (= 1 (count line pairs :key (lambda (other) (source-node-line (first other)))))
-                      (source-text-blank-between-p snapshot (source-node-end name)
-                                                   (source-node-prefix-start value))
-                      (not (source-alignment--shared-line-p name siblings pairs))))))
-           pairs)))
+  (unless (rest pairs)
+    (return-from source-alignment--group nil))
+  ;; Pairs and siblings are both in source order. Stop before a binding's
+  ;; wrapper rather than treating it as an earlier multiline sibling.
+  (let ((counts         (make-hash-table))
+        (previous-value nil)
+        (blocked-line   nil)
+        (eligible       nil))
+    (dolist (pair pairs)
+      (incf (gethash (source-node-line (first pair)) counts 0)))
+    (dolist (pair pairs)
+      (destructuring-bind (name value) pair
+        (loop for sibling = (first siblings)
+              until (or (null sibling) (eq sibling name)
+                        (and (source-node-list-p sibling) (eq name (first (source-node-children sibling)))))
+              do (when (or (< (source-node-prefix-line sibling) (source-node-end-line sibling))
+                           (source-node-keyword-p sibling)
+                           (eq sibling previous-value))
+                   (setf blocked-line (source-node-end-line sibling)))
+                 (pop siblings))
+        (setf previous-value value)
+        (let ((line (source-node-line name)))
+          (when (and (= line (source-node-end-line name) (source-node-prefix-line value))
+                     (= 1 (gethash line counts))
+                     (not (eql line blocked-line))
+                     (source-text-blank-between-p snapshot (source-node-end name)
+                                                  (source-node-prefix-start value)))
+            (push pair eligible)))))
     (when (rest eligible)
+      (setf eligible (nreverse eligible))
       (list :pairs  eligible
             :column (1+ (reduce #'max eligible :key (lambda (pair)
                                                       (source-alignment--name-end (first pair)))))))))
-
-(-> source-alignment--shared-line-p (source-node list list) boolean)
-(defun source-alignment--shared-line-p (name siblings pairs)
-  "Return true when NAME follows an earlier pair or multiline sibling on its line."
-  (let ((line (source-node-line name)))
-    (loop for sibling in siblings
-          until (or (eq sibling name)
-                    (and (source-node-list-p sibling) (eq name (first (source-node-children sibling)))))
-          thereis (and (= (source-node-end-line sibling) line)
-                       (or (< (source-node-prefix-line sibling) line)
-                           (source-node-keyword-p sibling)
-                           (some (lambda (other) (eq sibling (second other))) pairs))
-                       t))))
 
 (-> source-alignment--name-end (source-node) (integer 0))
 (defun source-alignment--name-end (name)

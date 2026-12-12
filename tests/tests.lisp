@@ -132,6 +132,21 @@
     (assert (string= expected (lisp-layout:format-source input)))
     (assert (string= expected (lisp-layout:format-source expected)))))
 
+(-> test-keyword-eligibility () t)
+(defun test-keyword-eligibility ()
+  "Exclude duplicate names on a line and names following earlier values."
+  (let* ((input "(f :x 1
+   :a 2 :b 3
+   :c (f
+        4) :d 5
+   :e
+   6 :f 7
+   :longer 8)")
+         (group (first (lisp-layout:source-alignment-groups (lisp-layout:source-snapshot-create input)))))
+    (assert (equal (loop for (name) in (getf group :pairs)
+                         collect (lisp-layout:source-node-text name))
+                   '(":x" ":c" ":longer")))))
+
 (-> run-tests () boolean)
 (defun run-tests ()
   "Run the Lisp Layout behavioral tests."
@@ -140,6 +155,7 @@
   (test-keyword-prefixes)
   (test-dispatch-prefixes)
   (test-shared-lines)
+  (test-keyword-eligibility)
   (test-source-snapshot)
   (test-invalid-arguments)
   t)
